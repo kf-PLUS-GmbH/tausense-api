@@ -45,6 +45,7 @@ class AlertPreferencesView(APIView):
                         'start': '03:00',
                         'end': '22:00',
                         'timezone': 'Europe/Berlin',
+                        'weekdays': [1, 2, 3, 4, 5],
                     },
                 },
                 request_only=True,

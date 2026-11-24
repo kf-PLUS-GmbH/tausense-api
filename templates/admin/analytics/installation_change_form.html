@@ -1,5 +1,5 @@
 {% extends "admin/change_form.html" %}
-{% load i18n static %}
+{% load i18n static admin_format %}
 
 {% block extrastyle %}
 {{ block.super }}
@@ -24,11 +24,11 @@
   <div class="analytics-kpi-grid">
     <article class="analytics-kpi">
       <div class="analytics-kpi__label">Sessions</div>
-      <div class="analytics-kpi__value">{{ report.total_sessions }}</div>
+      <div class="analytics-kpi__value">{{ report.total_sessions|de_int }}</div>
     </article>
     <article class="analytics-kpi">
       <div class="analytics-kpi__label">Aktive Tage</div>
-      <div class="analytics-kpi__value">{{ report.active_days }}</div>
+      <div class="analytics-kpi__value">{{ report.active_days|de_int }}</div>
     </article>
     <article class="analytics-kpi">
       <div class="analytics-kpi__label">Zuletzt aktiv</div>
@@ -42,7 +42,7 @@
     </article>
     <article class="analytics-kpi">
       <div class="analytics-kpi__label">Kamera (Tage aktiv)</div>
-      <div class="analytics-kpi__value">{{ report.camera_enabled_days }}</div>
+      <div class="analytics-kpi__value">{{ report.camera_enabled_days|de_int }}</div>
     </article>
   </div>
 
@@ -54,7 +54,7 @@
           <div class="analytics-chart{% if report.period_days > 31 %} analytics-chart--compact{% endif %}" role="img" aria-label="Sessions pro Tag">
             {% for point in report.sessions_series %}
               {% widthratio point.sessions max_sessions_in_day 148 as bar_px %}
-              <div class="analytics-chart__bar-wrap" title="{{ point.label }}: {{ point.sessions }} Sessions">
+              <div class="analytics-chart__bar-wrap" title="{{ point.label }}: {{ point.sessions|de_int }} Sessions">
                 <div class="analytics-chart__bar" style="height: {% if point.sessions and bar_px < 6 %}6{% else %}{{ bar_px }}{% endif %}px;"></div>
                 <span class="analytics-chart__label">{{ point.label }}</span>
               </div>

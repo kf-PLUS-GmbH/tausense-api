@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static admin_format %}
 
 {% block extrastyle %}
 {{ block.super }}
@@ -57,28 +57,28 @@
       <div class="analytics-kpi-grid">
         <article class="analytics-kpi">
           <div class="analytics-kpi__label">Gesamtzeit (Python + DB)</div>
-          <div class="analytics-kpi__value">{{ profile.duration_ms|floatformat:1 }} ms</div>
+          <div class="analytics-kpi__value">{{ profile.duration_ms|de_decimal:1 }} ms</div>
         </article>
         <article class="analytics-kpi">
           <div class="analytics-kpi__label">SQL-Abfragen</div>
-          <div class="analytics-kpi__value">{{ profile.query_count }}</div>
+          <div class="analytics-kpi__value">{{ profile.query_count|de_int }}</div>
         </article>
         <article class="analytics-kpi">
           <div class="analytics-kpi__label">Summe DB-Zeit</div>
-          <div class="analytics-kpi__value">{{ profile.db_time_ms|floatformat:1 }} ms</div>
+          <div class="analytics-kpi__value">{{ profile.db_time_ms|de_decimal:1 }} ms</div>
         </article>
         <article class="analytics-kpi">
           <div class="analytics-kpi__label">Ø pro Query</div>
-          <div class="analytics-kpi__value">{{ profile.avg_query_ms|floatformat:2 }} ms</div>
+          <div class="analytics-kpi__value">{{ profile.avg_query_ms|de_decimal:2 }} ms</div>
         </article>
       </div>
 
       {% if profile.result_summary %}
         <p style="color:#5c6b7a;font-size:0.92rem;">
           Ergebnis:
-          {% if profile.result_summary.count is not None %} {{ profile.result_summary.count }} Einträge{% endif %}
-          {% if profile.result_summary.active_sensors %} · {{ profile.result_summary.active_sensors }} aktive Sensoren{% endif %}
-          {% if profile.result_summary.latest_readings %} · {{ profile.result_summary.latest_readings }} neueste Messungen{% endif %}
+          {% if profile.result_summary.count is not None %} {{ profile.result_summary.count|de_int }} Einträge{% endif %}
+          {% if profile.result_summary.active_sensors %} · {{ profile.result_summary.active_sensors|de_int }} aktive Sensoren{% endif %}
+          {% if profile.result_summary.latest_readings %} · {{ profile.result_summary.latest_readings|de_int }} neueste Messungen{% endif %}
         </p>
       {% endif %}
 
@@ -92,9 +92,9 @@
             {% for step in profile.steps %}
               <tr>
                 <td>{{ step.name }}</td>
-                <td>{{ step.duration_ms|floatformat:1 }} ms</td>
-                <td>{{ step.query_count }}</td>
-                <td>{{ step.db_time_ms|floatformat:1 }} ms</td>
+                <td>{{ step.duration_ms|de_decimal:1 }} ms</td>
+                <td>{{ step.query_count|de_int }}</td>
+                <td>{{ step.db_time_ms|de_decimal:1 }} ms</td>
               </tr>
             {% endfor %}
           </tbody>
@@ -108,7 +108,7 @@
             <tbody>
               {% for q in profile.slow_queries %}
                 <tr>
-                  <td style="width:72px;">{{ q.duration_ms|floatformat:2 }}</td>
+                  <td style="width:72px;">{{ q.duration_ms|de_decimal:2 }}</td>
                   <td><code style="font-size:0.78rem;word-break:break-word;">{{ q.sql|truncatechars:320 }}</code></td>
                 </tr>
               {% endfor %}

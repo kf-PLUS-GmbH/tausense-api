@@ -105,20 +105,21 @@ class WarningDigest:
 
 def get_subscribed_sensors(preference: AlertPreference):
     sensor_ids = preference.selected_sensor_ids or []
-    selected_municipality = (preference.selected_municipality or '').strip()
-
-    if not sensor_ids and not selected_municipality:
-        return Sensor.objects.none()
-
-    scope = Q()
     if sensor_ids:
-        scope |= Q(id__in=sensor_ids)
-    if selected_municipality:
-        scope |= Q(municipality__name=selected_municipality) | Q(operator_name=selected_municipality)
+        return (
+            Sensor.objects.filter(active=True, id__in=sensor_ids)
+            .select_related('municipality')
+        )
+
+    selected_municipality = (preference.selected_municipality or '').strip()
+    if not selected_municipality:
+        return Sensor.objects.none()
 
     return (
         Sensor.objects.filter(active=True)
-        .filter(scope)
+        .filter(
+            Q(municipality__name=selected_municipality) | Q(operator_name=selected_municipality)
+        )
         .select_related('municipality')
         .distinct()
     )
@@ -175,7 +176,9 @@ def build_warning_digest(preference: AlertPreference, warnings: list[WarningSens
 
     worst = warnings[0]
     count = len(warnings)
-    area_name = (preference.selected_municipality or '').strip()
+    area_name = ''
+    if not (preference.selected_sensor_ids or []):
+        area_name = (preference.selected_municipality or '').strip()
     if not area_name:
         municipality_names = {entry.municipality_name for entry in warnings if entry.municipality_name}
         if len(municipality_names) == 1:

@@ -1,3 +1,4 @@
+{% load admin_format %}
 {% if metrics %}
   <div class="analytics-bar-list">
     {% for metric in metrics %}
@@ -6,7 +7,7 @@
         <div class="analytics-bar-row__track">
           <div class="analytics-bar-row__fill" style="width: {{ metric.bar_width_pct }}%;"></div>
         </div>
-        <span class="analytics-bar-row__value">{{ metric.count }} · {{ metric.share_pct }}%</span>
+        <span class="analytics-bar-row__value">{{ metric.count|de_int }} · {{ metric.share_pct|de_decimal:1 }}%</span>
       </div>
     {% endfor %}
   </div>

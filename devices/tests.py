@@ -84,6 +84,30 @@ class AlertPreferencesAPITests(TestCase):
         self.assertEqual(preference.notification_schedule['timezone'], 'Europe/Berlin')
         self.assertIn('notification_schedule', response.data)
 
+    def test_save_preferences_notification_schedule_weekdays(self):
+        response = self.client.post(
+            '/api/v1/alerts/preferences/',
+            {
+                'user_id': 'user-weekdays',
+                'severity_filter': 'orange',
+                'notifications_enabled': True,
+                'selected_municipality': 'Hof',
+                'selected_sensor_ids': [],
+                'notification_schedule': {
+                    'enabled': True,
+                    'start': '03:00',
+                    'end': '22:00',
+                    'timezone': 'Europe/Berlin',
+                    'weekdays': [1, 2, 3, 4, 5],
+                },
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        preference = AlertPreference.objects.get(user_id='user-weekdays')
+        self.assertEqual(preference.notification_schedule['weekdays'], [1, 2, 3, 4, 5])
+        self.assertEqual(response.data['notification_schedule']['weekdays'], [1, 2, 3, 4, 5])
+
     def test_save_preferences_invalid_timezone(self):
         response = self.client.post(
             '/api/v1/alerts/preferences/',
@@ -306,7 +330,7 @@ class PreferenceSubscriptionTests(TestCase):
         )
         self.assertTrue(matches_subscription(preference, sensor))
 
-    def test_favorites_and_municipality_use_or_logic(self):
+    def test_explicit_sensor_ids_ignore_municipality(self):
         other_sensor = Sensor.objects.create(
             name='Other Sensor',
             operator_name='Stammbach',
@@ -324,7 +348,7 @@ class PreferenceSubscriptionTests(TestCase):
             selected_sensor_ids=[self.sensor.id],
         )
         self.assertTrue(matches_subscription(preference, self.sensor))
-        self.assertTrue(matches_subscription(preference, other_sensor))
+        self.assertFalse(matches_subscription(preference, other_sensor))
 
 
 class IceWarningNotificationDecisionTests(TestCase):

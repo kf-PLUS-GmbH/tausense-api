@@ -16,6 +16,12 @@ class NotificationScheduleSerializer(serializers.Serializer):
     start = serializers.CharField(max_length=5)
     end = serializers.CharField(max_length=5)
     timezone = serializers.CharField(max_length=64)
+    weekdays = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=7),
+        required=False,
+        allow_empty=True,
+        help_text='Optional ISO weekdays 1=Mon … 7=Sun. Omit or [] = all days.',
+    )
 
     def validate(self, attrs):
         try:
@@ -33,6 +39,17 @@ class NotificationScheduleSerializer(serializers.Serializer):
                 {'timezone': f'Unknown IANA timezone: {tz_name}'}
             ) from exc
         attrs['timezone'] = tz_name
+        if 'weekdays' in attrs:
+            from devices.notification_schedule import normalize_weekdays
+
+            try:
+                normalized = normalize_weekdays(attrs['weekdays'])
+            except ValueError as exc:
+                raise serializers.ValidationError({'weekdays': str(exc)}) from exc
+            if normalized is None:
+                attrs.pop('weekdays', None)
+            else:
+                attrs['weekdays'] = normalized
         return attrs
 
 

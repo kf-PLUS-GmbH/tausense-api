@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static admin_format %}
 
 {% block extrastyle %}
 {{ block.super }}
@@ -38,17 +38,17 @@
   <div class="analytics-kpi-grid">
     <article class="analytics-kpi">
       <div class="analytics-kpi__label">App-Starts (Sessions)</div>
-      <div class="analytics-kpi__value">{{ report.total_sessions }}</div>
+      <div class="analytics-kpi__value">{{ report.total_sessions|de_int }}</div>
       <div class="analytics-kpi__hint">Summe im gewählten Zeitraum</div>
     </article>
     <article class="analytics-kpi">
       <div class="analytics-kpi__label">Aktive Installationen</div>
-      <div class="analytics-kpi__value">{{ report.active_installations }}</div>
-      <div class="analytics-kpi__hint">von {{ report.installation_count }} erfassten Geräten</div>
+      <div class="analytics-kpi__value">{{ report.active_installations|de_int }}</div>
+      <div class="analytics-kpi__hint">von {{ report.installation_count|de_int }} erfassten Geräten</div>
     </article>
     <article class="analytics-kpi">
       <div class="analytics-kpi__label">Ø Sessions</div>
-      <div class="analytics-kpi__value">{{ report.avg_sessions_per_active }}</div>
+      <div class="analytics-kpi__value">{{ report.avg_sessions_per_active|de_decimal:1 }}</div>
       <div class="analytics-kpi__hint">pro aktiver Installation</div>
     </article>
     <article class="analytics-kpi">
@@ -76,7 +76,7 @@
           >
             {% for point in report.sessions_series %}
               {% widthratio point.sessions report.max_sessions_in_day 148 as bar_px %}
-              <div class="analytics-chart__bar-wrap" title="{{ point.label }}: {{ point.sessions }} Sessions">
+              <div class="analytics-chart__bar-wrap" title="{{ point.label }}: {{ point.sessions|de_int }} Sessions">
                 <div class="analytics-chart__bar" style="height: {% if point.sessions and bar_px < 6 %}6{% else %}{{ bar_px }}{% endif %}px; opacity: {% if point.sessions %}1{% else %}0.25{% endif %};"></div>
                 <span class="analytics-chart__label">{{ point.label }}</span>
               </div>
@@ -129,7 +129,7 @@
       {% include "admin/analytics/includes/metric_bars.html" with metrics=report.connectivity %}
       {% if report.camera_enabled_days %}
         <div class="analytics-pill-grid" style="margin-top:14px;">
-          <span class="analytics-pill">Kamera aktiv (Tage): {{ report.camera_enabled_days }}</span>
+          <span class="analytics-pill">Kamera aktiv (Tage): {{ report.camera_enabled_days|de_int }}</span>
         </div>
       {% endif %}
     </section>
@@ -152,7 +152,7 @@
             <tr>
               <td><span class="analytics-install-id">{{ item.short_id }}…</span></td>
               <td>{{ item.last_upload_at|date:"d.m.Y H:i" }}</td>
-              <td>{{ item.day_count }}</td>
+              <td>{{ item.day_count|de_int }}</td>
               <td><a href="{% url 'admin:analytics_usageanalyticsinstallation_change' item.id %}">Details</a></td>
             </tr>
           {% endfor %}

@@ -10,6 +10,7 @@ from analytics.aggregation import (
 )
 from analytics.models import UsageAnalyticsInstallation
 from core.admin_mixins import TauSenseModelAdmin
+from core.format_numbers import format_de_int
 from sensors.models import Sensor
 
 
@@ -74,8 +75,8 @@ class UsageAnalyticsInstallationAdmin(TauSenseModelAdmin):
         return f'{value[:8]}…'
 
     @admin.display(description='Tage gespeichert')
-    def day_count_display(self, obj: UsageAnalyticsInstallation) -> int:
-        return obj.day_count
+    def day_count_display(self, obj: UsageAnalyticsInstallation) -> str:
+        return format_de_int(obj.day_count)
 
     def has_add_permission(self, request):
         return False

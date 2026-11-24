@@ -87,7 +87,8 @@ X-User-Id: flutter-install-id
     "enabled": true,
     "start": "03:00",
     "end": "22:00",
-    "timezone": "Europe/Berlin"
+    "timezone": "Europe/Berlin",
+    "weekdays": [1, 2, 3, 4, 5]
   }
 }
 ```
@@ -109,6 +110,7 @@ You can also send `user_id` in the JSON body instead of the `X-User-Id` header.
 | `enabled` | If `false`, schedule is ignored (pushes any time). |
 | `start`, `end` | Local times `HH:MM` in `timezone`. Inclusive minutes. If `start == end`, the window is **all day**. If `start > end` on the clock (e.g. 22:00–06:00), the window spans **midnight**. |
 | `timezone` | IANA name (e.g. `Europe/Berlin`); DST is handled by the zone database. |
+| `weekdays` | Optional array of **ISO weekdays** `1`–`7` (`1` = Monday … `7` = Sunday, same as Dart `DateTime.weekday`). Omit or `[]` = **every day**. Push is allowed only on listed days **and** inside the time window. |
 
 Response:
 
@@ -168,10 +170,10 @@ A user receives alerts when all of the following are true:
 
 - `notifications_enabled=true`
 - the alert color matches `severity_filter`
-- the sensor is in `selected_sensor_ids`, or its municipality name matches, or its `operator_name` matches `selected_municipality`
-- if `notification_schedule.enabled` is true: current local time (in `timezone`) falls inside `[start, end]` (see table above)
+- the sensor is in `selected_sensor_ids` when that list is non-empty; otherwise its municipality name or `operator_name` matches `selected_municipality`
+- if `notification_schedule.enabled` is true: current local **weekday** (if `weekdays` set) and local time (in `timezone`) fall inside `[start, end]` (see table above)
 
-Favorites and municipality/operator filters are combined with **OR** logic.
+When `selected_sensor_ids` is not empty, **only** those sensors count; `selected_municipality` is ignored (digest scope and per-reading subscription). Clients should still clear municipality when saving favorites-only subscriptions.
 
 If both `selected_sensor_ids` and `selected_municipality` are empty, no automatic alerts are sent.
 

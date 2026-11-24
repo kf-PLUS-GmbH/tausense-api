@@ -29,28 +29,20 @@ def matches_subscription(preference: AlertPreference, sensor: Sensor) -> bool:
     """
     Match when the sensor is explicitly selected or falls under the selected area.
 
-    Area matching uses both Sensor.municipality.name and Sensor.operator_name so
-    municipality picks in the app work even when only operator_name is populated.
-    Favorites and municipality filters are combined with OR logic.
+    If selected_sensor_ids is non-empty, only those sensors match (municipality is ignored).
+    Otherwise area matching uses Sensor.municipality.name and Sensor.operator_name.
     """
     sensor_ids = preference.selected_sensor_ids or []
-    selected_municipality = (preference.selected_municipality or '').strip()
-    has_sensor_filter = bool(sensor_ids)
-    has_area_filter = bool(selected_municipality)
+    if sensor_ids:
+        return sensor.id in sensor_ids
 
-    if not has_sensor_filter and not has_area_filter:
+    selected_municipality = (preference.selected_municipality or '').strip()
+    if not selected_municipality:
         return False
 
-    if has_sensor_filter and sensor.id in sensor_ids:
-        return True
-
-    if has_area_filter:
-        municipality_name = sensor.municipality.name if sensor.municipality else ''
-        operator_name = (sensor.operator_name or '').strip()
-        if selected_municipality == municipality_name or selected_municipality == operator_name:
-            return True
-
-    return False
+    municipality_name = sensor.municipality.name if sensor.municipality else ''
+    operator_name = (sensor.operator_name or '').strip()
+    return selected_municipality in (municipality_name, operator_name)
 
 
 def find_subscribed_preferences(

@@ -99,3 +99,29 @@ class NotificationScheduleDispatchTests(SimpleTestCase):
             'timezone': 'Europe/Berlin',
         }
         self.assertFalse(is_push_allowed_by_schedule(sch, now_minutes=8 * 60))
+
+    def test_weekday_excluded(self):
+        sch = {
+            'enabled': True,
+            'start': '03:00',
+            'end': '22:00',
+            'timezone': 'Europe/Berlin',
+            'weekdays': [1, 2, 3, 4, 5],
+        }
+        self.assertFalse(
+            is_push_allowed_by_schedule(sch, now_minutes=10 * 60, now_weekday=6),
+        )
+        self.assertTrue(
+            is_push_allowed_by_schedule(sch, now_minutes=10 * 60, now_weekday=3),
+        )
+
+    def test_weekday_omitted_means_all_days(self):
+        sch = {
+            'enabled': True,
+            'start': '10:00',
+            'end': '11:00',
+            'timezone': 'Europe/Berlin',
+        }
+        self.assertTrue(
+            is_push_allowed_by_schedule(sch, now_minutes=10 * 60, now_weekday=7),
+        )

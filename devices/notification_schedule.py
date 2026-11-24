@@ -6,6 +6,7 @@ Contract (app): notification_schedule = {
   "start": "HH:MM",
   "end": "HH:MM",
   "timezone": "Europe/Berlin",
+  "weekdays": [1, 2, 3, 4, 5],  # optional ISO: 1=Mon … 7=Sun; omit or [] = every day
 }
 When enabled is false, pushes are always allowed. When enabled is true:
 - start == end means allow notifications all day.
@@ -42,15 +43,42 @@ def parse_hhmm_minutes(value: str) -> int:
     return h * 60 + mm
 
 
-def local_minutes_now(tz_name: str) -> int:
+def _local_now(tz_name: str) -> datetime:
     from zoneinfo import ZoneInfo
 
     tz = ZoneInfo(tz_name)
     now = django_timezone.now()
     if now.tzinfo is None:
         now = django_timezone.make_aware(now, django_timezone.get_current_timezone())
-    local: datetime = now.astimezone(tz)
+    return now.astimezone(tz)
+
+
+def local_minutes_now(tz_name: str) -> int:
+    local = _local_now(tz_name)
     return local.hour * 60 + local.minute
+
+
+def local_weekday_iso(tz_name: str) -> int:
+    """ISO weekday in the user's timezone: 1=Monday … 7=Sunday (matches Dart DateTime.weekday)."""
+    return _local_now(tz_name).isoweekday()
+
+
+def normalize_weekdays(value: Any) -> list[int] | None:
+    if value is None:
+        return None
+    if not isinstance(value, (list, tuple)):
+        raise ValueError('weekdays must be a list of integers')
+    out: list[int] = []
+    for item in value:
+        if not isinstance(item, int) or isinstance(item, bool):
+            raise ValueError('weekdays must contain integers 1–7')
+        if not 1 <= item <= 7:
+            raise ValueError('weekdays must be between 1 (Monday) and 7 (Sunday)')
+        if item not in out:
+            out.append(item)
+    if not out:
+        return None
+    return sorted(out)
 
 
 def is_within_notification_window(
@@ -83,6 +111,11 @@ def normalize_notification_schedule(raw: dict[str, Any] | None) -> dict[str, Any
     out['start'] = str(out.get('start', base['start']))
     out['end'] = str(out.get('end', base['end']))
     out['timezone'] = str(out.get('timezone', base['timezone'])).strip() or base['timezone']
+    weekdays = normalize_weekdays(out.get('weekdays'))
+    if weekdays is None:
+        out.pop('weekdays', None)
+    else:
+        out['weekdays'] = weekdays
     return out
 
 
@@ -90,11 +123,22 @@ def is_push_allowed_by_schedule(
     schedule: dict[str, Any] | None,
     *,
     now_minutes: int | None = None,
+    now_weekday: int | None = None,
 ) -> bool:
     if not schedule or not schedule.get('enabled'):
         return True
-    sch = normalize_notification_schedule(schedule)
     try:
+        sch = normalize_notification_schedule(schedule)
+    except ValueError:
+        return True
+    try:
+        weekdays = sch.get('weekdays')
+        if weekdays:
+            weekday = now_weekday
+            if weekday is None:
+                weekday = local_weekday_iso(sch['timezone'])
+            if weekday not in weekdays:
+                return False
         return is_within_notification_window(
             start=sch['start'],
             end=sch['end'],
