@@ -1,7 +1,22 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from municipalities.boundary_osm import nominatim_search_query
 from municipalities.models import Municipality
+
+
+class NominatimSearchQueryTests(TestCase):
+    def test_gemeinde_query_includes_landkreis_context(self):
+        self.assertEqual(
+            nominatim_search_query('Hof'),
+            'Hof, Landkreis Hof, Bayern, Deutschland',
+        )
+
+    def test_landkreis_row_omits_duplicate_suffix(self):
+        self.assertEqual(
+            nominatim_search_query('Landkreis Hof'),
+            'Landkreis Hof, Bayern, Deutschland',
+        )
 
 
 class MunicipalityBoundaryApiTests(TestCase):

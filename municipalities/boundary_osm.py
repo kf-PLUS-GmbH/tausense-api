@@ -13,6 +13,19 @@ USER_AGENT = 'TauSense-Backend/1.0 (Landkreis Hof; boundary import)'
 EMPTY_POLYGON: dict = {'type': 'Polygon', 'coordinates': []}
 
 
+def nominatim_search_query(municipality_name: str) -> str:
+    """
+    Build a Nominatim free-text query for administrative boundaries.
+
+    Gemeinde names get Landkreis Hof as context; county rows (e.g. Landkreis Hof)
+    must not duplicate that suffix or Nominatim returns unrelated point results.
+    """
+    cleaned = municipality_name.strip()
+    if cleaned.lower().startswith('landkreis'):
+        return f'{cleaned}, Bayern, Deutschland'
+    return f'{cleaned}, Landkreis Hof, Bayern, Deutschland'
+
+
 def boundary_has_coordinates(geo_boundary: dict | None) -> bool:
     if not geo_boundary or not isinstance(geo_boundary, dict):
         return False
@@ -42,7 +55,7 @@ def fetch_boundary_geometry(
     Resolve municipality boundary via Nominatim (administrative preferred).
     Returns GeoJSON Geometry (Polygon/MultiPolygon) or None.
     """
-    query = f'{municipality_name}, Landkreis Hof, Bayern, Deutschland'
+    query = nominatim_search_query(municipality_name)
     params = urllib.parse.urlencode(
         {
             'q': query,

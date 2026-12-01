@@ -117,6 +117,12 @@ python manage.py import_municipality_boundaries --geojson /path/to/gemeinden.geo
 
 Re-run `--fetch-osm --force` to refresh a boundary. Names must match `Sensor.operator_name` / app municipality picks.
 
+County outline (`Landkreis Hof`): after `--include-county`, fetch explicitly:
+
+```bash
+python manage.py import_municipality_boundaries --fetch-osm --names "Landkreis Hof"
+```
+
 ## Sensor metadata import
 
 Sensor master data (operator, display name, location description, coordinates, what3words)
