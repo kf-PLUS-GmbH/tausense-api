@@ -56,6 +56,12 @@ class AppMaintenanceSettingsAdmin(TauSenseModelAdmin):
         )
 
 
+def _exportlog_table_exists() -> bool:
+    from django.db import connection
+
+    return ExportLog._meta.db_table in connection.introspection.table_names()
+
+
 @admin.register(ExportLog)
 class ExportLogAdmin(TauSenseModelAdmin):
     list_display = (
@@ -93,6 +99,11 @@ class ExportLogAdmin(TauSenseModelAdmin):
     def package_summary(self, obj: ExportLog) -> str:
         packages = obj.packages or []
         return ', '.join(packages[:4]) + ('…' if len(packages) > 4 else '')
+
+    def has_module_permission(self, request):
+        if not _exportlog_table_exists():
+            return False
+        return super().has_module_permission(request)
 
     def has_add_permission(self, request):
         return False

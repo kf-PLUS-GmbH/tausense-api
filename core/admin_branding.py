@@ -9,6 +9,8 @@ READONLY_POST_URL_NAMES = frozenset(
         'logout',
         'password_change',
         'password_change_done',
+        # TauSense Viewer: Datenexport (nur POST zum Generieren)
+        'core_data_export',
     }
 )
 

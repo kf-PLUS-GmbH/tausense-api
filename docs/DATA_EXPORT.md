@@ -62,6 +62,10 @@ pip install -r requirements.txt
 ## Migration
 
 ```bash
+pip install -r requirements.txt   # reportlab, weasyprint (PDF)
 python manage.py migrate core
 python manage.py setup_admin_groups
+sudo systemctl restart gunicorn    # oder euer Dienstname
 ```
+
+Wenn `/admin/` mit **HTTP 500** antwortet direkt nach Deploy: fast immer **Migration fehlt** (`core_exportlog`) oder **Gunicorn ohne Neustart / ohne `pip install`**. Exakter Fehler steht im Dienst-Log (Traceback), z. B. `journalctl -u gunicorn -n 80 --no-pager`.
