@@ -29,7 +29,7 @@ ExecStart=/root/tausense-api/venv/bin/gunicorn config.wsgi:application \
   -k gthread \
   --workers 4 \
   --threads 4 \
-  --timeout 30 \
+  --timeout 120 \
   --max-requests 1000 \
   --max-requests-jitter 50 \
   --access-logfile - \

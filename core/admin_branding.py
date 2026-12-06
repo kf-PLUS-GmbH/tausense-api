@@ -35,6 +35,8 @@ def apply_admin_branding(admin_site) -> None:
     admin_site.get_app_list = get_app_list
 
     def readonly_post_allowed(request) -> bool:
+        if 'core/data-export' in request.path:
+            return True
         try:
             match = resolve(request.path)
         except Resolver404:

@@ -5,36 +5,56 @@ from django.utils import timezone
 
 from core.data_export.constants import (
     DEFAULT_EXPORT_HISTORY_DAYS,
+    EXPORT_FORMAT_PDF,
+    EXPORT_FORMAT_XLSX,
     EXPORT_FORMATS,
     EXPORT_PACKAGES,
     MAX_EXPORT_HISTORY_DAYS,
 )
 from municipalities.models import Municipality
 
+# Browser <input type="datetime-local"> (ohne Sekunden/Zeitzone)
+_DATETIME_LOCAL_INPUT_FORMATS = [
+    '%Y-%m-%dT%H:%M',
+    '%Y-%m-%dT%H:%M:%S',
+]
+
 
 class StaffDataExportForm(forms.Form):
     packages = forms.MultipleChoiceField(
         choices=EXPORT_PACKAGES,
         widget=forms.CheckboxSelectMultiple,
-        initial=[key for key, _label in EXPORT_PACKAGES],
+        initial=[
+            EXPORT_PACKAGES[0][0],  # readings
+            EXPORT_PACKAGES[1][0],  # sensors
+            EXPORT_PACKAGES[3][0],  # user_data
+        ],
         label='Datenpakete',
     )
     formats = forms.MultipleChoiceField(
         choices=EXPORT_FORMATS,
         widget=forms.CheckboxSelectMultiple,
-        initial=['xlsx', 'pdf'],
+        initial=[EXPORT_FORMAT_XLSX, EXPORT_FORMAT_PDF],
         label='Formate',
     )
     date_from = forms.DateTimeField(
         required=False,
         label='Von (Messhistorie / Alarme)',
-        widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}),
+        input_formats=_DATETIME_LOCAL_INPUT_FORMATS,
+        widget=forms.DateTimeInput(
+            attrs={'type': 'datetime-local'},
+            format='%Y-%m-%dT%H:%M',
+        ),
         help_text='Leer = Standard (7 Tage vor „Bis“).',
     )
     date_to = forms.DateTimeField(
         required=False,
         label='Bis',
-        widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}),
+        input_formats=_DATETIME_LOCAL_INPUT_FORMATS,
+        widget=forms.DateTimeInput(
+            attrs={'type': 'datetime-local'},
+            format='%Y-%m-%dT%H:%M',
+        ),
     )
     sensor_ids = forms.CharField(
         required=False,

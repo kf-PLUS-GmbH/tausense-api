@@ -34,7 +34,25 @@
   <p class="export-error">{{ error }}</p>
   {% endif %}
 
-  <form method="post" class="export-form">
+  {% if form.errors %}
+  <div class="export-error">
+    <strong>Formular ungültig</strong> – kein Download. Bitte Felder korrigieren:
+    <ul>
+      {% for field, errs in form.errors.items %}
+        <li>{{ field }}: {{ errs|join:", " }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <p class="export-hint export-hint--hero">
+    Nach „Export starten“ lädt der Browser die Datei in den <strong>Downloads-Ordner</strong>
+    (ZIP, XLSX oder PDF). Großer Umfang kann bis zu 1–2 Minuten dauern – Seite nicht schließen.
+    Fortschritt siehst du in <a href="{% url 'admin:core_exportlog_changelist' %}">Export-Protokollen</a>
+    (neuer Eintrag = Export war auf dem Server fertig).
+  </p>
+
+  <form method="post" class="export-form" id="export-form">
     {% csrf_token %}
     {% if form.non_field_errors %}
       <ul class="errorlist">{{ form.non_field_errors }}</ul>
@@ -58,9 +76,9 @@
     <section class="export-card export-card--wide">
       <h2>Filter</h2>
       <div class="export-filters">
-        <div class="field">{{ form.date_from.label_tag }} {{ form.date_from }}</div>
-        <div class="field">{{ form.date_to.label_tag }} {{ form.date_to }}</div>
-        <div class="field">{{ form.sensor_ids.label_tag }} {{ form.sensor_ids }}</div>
+        <div class="field">{{ form.date_from.label_tag }} {{ form.date_from }}{% if form.date_from.errors %}<ul class="errorlist">{{ form.date_from.errors }}</ul>{% endif %}</div>
+        <div class="field">{{ form.date_to.label_tag }} {{ form.date_to }}{% if form.date_to.errors %}<ul class="errorlist">{{ form.date_to.errors }}</ul>{% endif %}</div>
+        <div class="field">{{ form.sensor_ids.label_tag }} {{ form.sensor_ids }}{% if form.sensor_ids.errors %}<ul class="errorlist">{{ form.sensor_ids.errors }}</ul>{% endif %}</div>
         <div class="field">{{ form.municipality.label_tag }} {{ form.municipality }}</div>
         <div class="field">{{ form.user_id.label_tag }} {{ form.user_id }}</div>
         <div class="field">{{ form.installation_id.label_tag }} {{ form.installation_id }}</div>
