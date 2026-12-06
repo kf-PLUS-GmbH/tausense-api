@@ -8,6 +8,12 @@
   <a href="{% url 'admin:core_performance_dashboard' %}">SQL- &amp; API-Diagnose (Map-Daten, Dashboard)</a>
 </p>
 {% endif %}
+{% if perms.core.run_data_export %}
+<p class="tausense-analytics-teaser">
+  <strong>Datenexport:</strong>
+  <a href="{% url 'admin:core_data_export' %}">CSV, Excel und PDF für Nutzeranfragen &amp; Auswertungen</a>
+</p>
+{% endif %}
 {% if perms.analytics.view_usageanalyticsinstallation %}
 <p class="tausense-analytics-teaser">
   <strong>App-Nutzung:</strong>

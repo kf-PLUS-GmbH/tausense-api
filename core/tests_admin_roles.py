@@ -2,7 +2,7 @@ from django.contrib.auth.models import Group, User
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from core.roles import GROUP_ADMIN, GROUP_VIEWER, ensure_admin_groups
+from core.roles import GROUP_ADMIN, GROUP_VIEWER, ensure_admin_groups, user_can_run_data_export
 from sensors.models import Sensor
 
 
@@ -51,6 +51,14 @@ class AdminRoleTests(TestCase):
         response = client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Test Sensor')
+
+    def test_viewer_can_open_data_export(self):
+        client = Client()
+        client.force_login(self.viewer_user)
+        self.assertTrue(user_can_run_data_export(self.viewer_user))
+        response = client.get(reverse('admin:core_data_export'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Datenexport')
 
     def test_viewer_cannot_delete_sensor(self):
         client = Client()

@@ -1,0 +1,76 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/css/analytics_dashboard.css' %}">
+<link rel="stylesheet" href="{% static 'admin/css/data_export.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; Datenexport
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="analytics-page export-page">
+  <section class="analytics-hero">
+    <div>
+      <h1>Datenexport</h1>
+      <p>
+        Gezielte Exporte für Nutzeranfragen (DSGVO), Auswertung und Dokumentation.
+        TauSense Viewer dürfen exportieren; jeder Lauf wird protokolliert.
+      </p>
+    </div>
+  </section>
+
+  <div class="analytics-toolbar">
+    <a class="button" href="{% url 'admin:core_exportlog_changelist' %}">Export-Protokolle</a>
+  </div>
+
+  {% if error %}
+  <p class="export-error">{{ error }}</p>
+  {% endif %}
+
+  <form method="post" class="export-form">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="errorlist">{{ form.non_field_errors }}</ul>
+    {% endif %}
+
+    <div class="export-grid">
+      <section class="export-card">
+        <h2>Datenpakete</h2>
+        {{ form.packages }}
+        {% if form.packages.errors %}<ul class="errorlist">{{ form.packages.errors }}</ul>{% endif %}
+      </section>
+
+      <section class="export-card">
+        <h2>Formate</h2>
+        {{ form.formats }}
+        {% if form.formats.errors %}<ul class="errorlist">{{ form.formats.errors }}</ul>{% endif %}
+        <p class="export-hint">Mehrere Formate → ein ZIP-Archiv. Nur PDF → direkte PDF-Datei.</p>
+      </section>
+    </div>
+
+    <section class="export-card export-card--wide">
+      <h2>Filter</h2>
+      <div class="export-filters">
+        <div class="field">{{ form.date_from.label_tag }} {{ form.date_from }}</div>
+        <div class="field">{{ form.date_to.label_tag }} {{ form.date_to }}</div>
+        <div class="field">{{ form.sensor_ids.label_tag }} {{ form.sensor_ids }}</div>
+        <div class="field">{{ form.municipality.label_tag }} {{ form.municipality }}</div>
+        <div class="field">{{ form.user_id.label_tag }} {{ form.user_id }}</div>
+        <div class="field">{{ form.installation_id.label_tag }} {{ form.installation_id }}</div>
+        <div class="field field--check">{{ form.include_reading_raw_data }} {{ form.include_reading_raw_data.label_tag }}</div>
+      </div>
+    </section>
+
+    <p class="submit-row">
+      <button type="submit" class="default export-submit">Export starten</button>
+    </p>
+  </form>
+</div>
+{% endblock %}

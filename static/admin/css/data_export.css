@@ -1,0 +1,75 @@
+.export-page .export-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.export-card {
+  background: var(--a-surface, #fff);
+  border: 1px solid var(--a-border, #d8e2ec);
+  border-radius: var(--a-radius, 16px);
+  padding: 20px 22px;
+  box-shadow: var(--a-shadow, 0 10px 36px rgba(0, 56, 113, 0.08));
+}
+
+.export-card--wide {
+  margin-bottom: 18px;
+}
+
+.export-card h2 {
+  margin: 0 0 14px;
+  font-size: 1.05rem;
+  color: var(--a-brand, #003871);
+}
+
+.export-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.export-card li {
+  margin: 8px 0;
+}
+
+.export-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 20px;
+}
+
+.export-filters .field label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+}
+
+.export-filters input[type="text"],
+.export-filters input[type="datetime-local"],
+.export-filters select {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.export-hint {
+  font-size: 0.85rem;
+  color: var(--a-muted, #5c6b7a);
+  margin-top: 12px;
+}
+
+.export-submit {
+  font-size: 1rem !important;
+  padding: 10px 22px !important;
+}
+
+.export-error {
+  background: #fdecea;
+  border: 1px solid #f5c2c0;
+  color: #842029;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}

@@ -46,3 +46,36 @@ class AppMaintenanceSettings(models.Model):
     def load(cls) -> 'AppMaintenanceSettings':
         obj, _ = cls.objects.get_or_create(pk=cls.SINGLETON_PK)
         return obj
+
+
+class ExportLog(models.Model):
+    """Audit trail for staff-initiated data exports (DSGVO / transparency)."""
+
+    staff_user = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='export_logs',
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    packages = models.JSONField(default=list, blank=True)
+    formats = models.JSONField(default=list, blank=True)
+    filters = models.JSONField(default=dict, blank=True)
+    row_counts = models.JSONField(default=dict, blank=True)
+    file_size_bytes = models.PositiveBigIntegerField(default=0)
+    filename = models.CharField(max_length=255, blank=True)
+    success = models.BooleanField(default=True)
+    error_message = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = _('Export-Protokoll')
+        verbose_name_plural = _('Export-Protokolle')
+        ordering = ['-created_at']
+        permissions = [
+            ('run_data_export', _('Datenexport ausführen')),
+        ]
+
+    def __str__(self) -> str:
+        user = self.staff_user.get_username() if self.staff_user_id else '—'
+        return f'{user} · {self.created_at:%Y-%m-%d %H:%M}'

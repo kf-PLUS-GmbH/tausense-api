@@ -41,7 +41,7 @@ def performance_dashboard_view(request):
 
 
 def register_performance_admin_urls():
-    original_get_urls = admin.site.get_urls
+    previous_get_urls = admin.site.get_urls
 
     def get_urls():
         custom = [
@@ -51,6 +51,6 @@ def register_performance_admin_urls():
                 name='core_performance_dashboard',
             ),
         ]
-        return custom + original_get_urls()
+        return custom + previous_get_urls()
 
     admin.site.get_urls = get_urls

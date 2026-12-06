@@ -1,0 +1,67 @@
+# Datenexport (Admin)
+
+Staff-Nutzer mit Berechtigung **„Datenexport ausführen“** (`core.run_data_export`) können unter:
+
+**Admin → Startseite → Datenexport**  
+oder direkt: `/admin/core/data-export/`
+
+gezielte Exporte für Nutzeranfragen (DSGVO), Auswertung und Dokumentation erzeugen.
+
+**TauSense Viewer** erhalten die Berechtigung über:
+
+```bash
+python manage.py setup_admin_groups
+```
+
+(bereits bestehende Viewer-Gruppe wird aktualisiert).
+
+## Datenpakete
+
+| Paket | Inhalt |
+|--------|--------|
+| Messhistorie | Messwerte + berechnete Warnstufe (`ice_warning_level`, `alert_status`) mit Hysterese |
+| Sensoren | Stammdaten |
+| Gemeinden | Name + GeoJSON-Grenze |
+| App-Nutzer | Einstellungen, maskierte FCM-Tokens, Push-Zustände |
+| App-Nutzung | Analytics nach `installation_id` (optional UUID-Filter) |
+| Alarm-Ereignisse | `AlertEvent` im gewählten Zeitraum |
+
+## Formate
+
+- **CSV** – Semikolon, bei mehreren Tabellen als ZIP
+- **Excel** – ein Workbook, ein Blatt pro Tabelle
+- **PDF** – Bericht mit KPIs, Warnstufen-Balken (Anteil im Zeitraum), Tabellenauszüge
+
+Mehrere Formate gleichzeitig → **ZIP** (`tausense-export.zip`), nur PDF → `tausense-bericht.pdf`.
+
+## Filter
+
+- Zeitraum (max. **365** Tage) für Historie und Alarme
+- Sensor-IDs (kommagetrennt)
+- Gemeinde
+- `user_id` (App-UUID) für Nutzerpakete
+- `installation_id` für Analytics
+
+Messhistorie: höchstens **100.000** Zeilen pro Lauf (Schutz vor Überlastung).
+
+## Protokoll
+
+Jeder Export erzeugt einen Eintrag **Export-Protokolle** (`ExportLog`): Benutzer, Pakete, Filter, Zeilenzähler, Dateigröße.
+
+## PDF auf dem Server
+
+Primär **WeasyPrint** (HTML/CSS). Fehlen System-Bibliotheken, fällt das Backend auf **ReportLab** zurück (einfacheres Layout).
+
+Linux (Debian/Ubuntu), falls WeasyPrint meckert:
+
+```bash
+apt install libcairo2 libpango-1.0-0 libgdk-pixbuf-2.0-0 libffi-dev shared-mime-info
+pip install -r requirements.txt
+```
+
+## Migration
+
+```bash
+python manage.py migrate core
+python manage.py setup_admin_groups
+```

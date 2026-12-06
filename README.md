@@ -99,6 +99,17 @@ RELEASE_MODE=dev_local
 
 `DEBUG` defaults to `true` for `dev_local`/`testing` and `false` for `release`.
 
+## Staff data export (Admin)
+
+Configurable CSV / Excel / PDF exports for user requests (filters: sensor, municipality, `user_id`, analytics `installation_id`). See [docs/DATA_EXPORT.md](docs/DATA_EXPORT.md).
+
+```bash
+python manage.py migrate core
+python manage.py setup_admin_groups   # grants export perm to Viewer + Admin
+```
+
+Admin URL: `/admin/core/data-export/`
+
 ## Municipality boundaries (GeoJSON)
 
 Boundaries are stored in `Municipality.geo_boundary` and exposed at `GET /api/v1/municipalities/` (optional filter `?name=Hof`). The Flutter app reads them from the API instead of calling OpenStreetMap on each device.

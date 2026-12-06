@@ -29,12 +29,21 @@ def tausense_permissions():
 
 
 def ensure_admin_groups() -> tuple[Group, Group]:
+    from django.contrib.contenttypes.models import ContentType
+
+    from core.models import ExportLog
+
     admin_group, _ = Group.objects.get_or_create(name=GROUP_ADMIN)
     viewer_group, _ = Group.objects.get_or_create(name=GROUP_VIEWER)
 
     all_perms = tausense_permissions()
-    admin_group.permissions.set(all_perms)
-    viewer_group.permissions.set(all_perms.filter(codename__startswith='view_'))
+    export_content_type = ContentType.objects.get_for_model(ExportLog)
+    export_perms = Permission.objects.filter(content_type=export_content_type)
+
+    admin_group.permissions.set(all_perms | export_perms)
+    viewer_group.permissions.set(
+        all_perms.filter(codename__startswith='view_') | export_perms
+    )
 
     return admin_group, viewer_group
 
@@ -62,3 +71,11 @@ def user_has_write_access(user) -> bool:
     if user.is_superuser:
         return True
     return user.groups.filter(name=GROUP_ADMIN).exists()
+
+
+def user_can_run_data_export(user) -> bool:
+    if not user.is_authenticated or not user.is_staff:
+        return False
+    if user.is_superuser:
+        return True
+    return user.has_perm('core.run_data_export')
