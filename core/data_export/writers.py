@@ -26,7 +26,8 @@ def write_csv_zip(sheets_map: dict) -> bytes:
             writer.writerow(sheet.headers)
             for row in sheet.rows:
                 writer.writerow(row)
-            archive.writestr(f'{sheet.name}.csv', text.getvalue())
+            safe_name = sheet.name or 'export'
+            archive.writestr(f'{safe_name}.csv', text.getvalue())
         archive.writestr(
             'README.txt',
             'TauSense Datenexport – CSV (Semikolon). Zeitzonen in ISO-8601 (UTC).\n',
@@ -39,7 +40,7 @@ def write_xlsx_workbook(sheets_map: dict) -> bytes:
     workbook.remove(workbook.active)
 
     for sheet in _flatten_sheets(sheets_map):
-        ws = workbook.create_sheet(title=sheet.name[:31])
+        ws = workbook.create_sheet(title=(sheet.title or sheet.name)[:31])
         ws.append(sheet.headers)
         for row in sheet.rows:
             ws.append([_cell_value(cell) for cell in row])

@@ -26,7 +26,13 @@ def build_pdf_report(
 
         return HTML(string=html, base_url=None).write_pdf()
     except Exception:
-        return _reportlab_fallback(html=html, context=context)
+        try:
+            return _reportlab_fallback(html=html, context=context)
+        except ImportError as exc:
+            raise ImportError(
+                'PDF-Export benötigt reportlab (und optional weasyprint). '
+                'Im Server-venv: ./venv/bin/pip install reportlab weasyprint'
+            ) from exc
 
 
 def _build_pdf_sections(sheets_map: dict, meta: dict) -> list[dict]:
@@ -38,19 +44,26 @@ def _build_pdf_sections(sheets_map: dict, meta: dict) -> list[dict]:
         total = readings_summary.get('reading_rows') or 0
         sum_counts = sum(counts.values()) or 1
         timeline = []
+        status_de = {
+            'green': 'grün',
+            'yellow': 'gelb',
+            'orange': 'orange',
+            'red': 'rot',
+        }
         for status in ('green', 'yellow', 'orange', 'red'):
             count = counts.get(status, 0)
             if count:
                 timeline.append(
                     {
                         'status': status,
+                        'label': status_de.get(status, status),
                         'count': count,
                         'pct': 100.0 * count / sum_counts,
                     }
                 )
         sections.append(
             {
-                'title': 'Messhistorie – Warnstufen (Übersicht)',
+                'title': 'Messverlauf – Warnstufen im Zeitraum',
                 'type': 'kpi',
                 'timeline': timeline,
                 'items': [
@@ -61,12 +74,12 @@ def _build_pdf_sections(sheets_map: dict, meta: dict) -> list[dict]:
                     ('Rot', str(counts.get('red', 0))),
                 ],
                 'note': readings_summary.get('truncated')
-                and f'Nur die ersten {total} Zeilen exportiert (Limit). Vollständige Daten in CSV/XLSX.'
+                and f'Nur die ersten {total} Zeilen in Excel/CSV. PDF zeigt einen Auszug.'
                 or '',
             }
         )
 
-    for key, value in sheets_map.items():
+    for value in sheets_map.values():
         sheet_list = value if isinstance(value, list) else [value]
         for sheet in sheet_list:
             sections.append(_section_for_sheet(sheet))
@@ -75,27 +88,38 @@ def _build_pdf_sections(sheets_map: dict, meta: dict) -> list[dict]:
 
 
 def _section_for_sheet(sheet: PackageSheet) -> dict:
-    display_rows = sheet.rows[:PDF_TABLE_ROW_LIMIT]
-    truncated = len(sheet.rows) > PDF_TABLE_ROW_LIMIT
+    headers, all_rows = sheet.pdf_table()
+    display_rows = all_rows[:PDF_TABLE_ROW_LIMIT]
+    truncated = len(all_rows) > PDF_TABLE_ROW_LIMIT
+    landscape = sheet.pdf_landscape or len(headers) > 5
     return {
-        'title': sheet.name.replace('_', ' ').title(),
+        'title': sheet.title,
         'type': 'table',
-        'headers': sheet.headers,
+        'headers': headers,
         'rows': display_rows,
-        'row_count': len(sheet.rows),
+        'row_count': len(all_rows),
         'truncated': truncated,
+        'landscape': landscape,
     }
 
 
 def _reportlab_fallback(*, html: str, context: dict) -> bytes:
     from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import cm
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     buffer = io.BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1.5 * cm, bottomMargin=1.5 * cm)
+    page = landscape(A4)
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=page,
+        topMargin=1.2 * cm,
+        bottomMargin=1.2 * cm,
+        leftMargin=1.2 * cm,
+        rightMargin=1.2 * cm,
+    )
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
         'ExportTitle',
@@ -104,49 +128,60 @@ def _reportlab_fallback(*, html: str, context: dict) -> bytes:
         spaceAfter=12,
     )
     story = []
-    story.append(Paragraph('TauSense Datenexport', title_style))
+    story.append(Paragraph('TauSense · Datenauskunft', title_style))
     story.append(
         Paragraph(
-            f'Erstellt von <b>{escape(context["staff_username"])}</b> · '
-            f'{escape(context["meta"].get("generated_at", ""))}',
+            f'Erstellt von <b>{escape(context["staff_username"])}</b>',
             styles['Normal'],
         )
     )
+    for label, value in context['meta'].get('filter_rows') or []:
+        story.append(Paragraph(f'<b>{escape(label)}:</b> {escape(str(value))}', styles['Normal']))
     story.append(Spacer(1, 0.4 * cm))
 
     for section in context['sections']:
-        story.append(Paragraph(escape(section['title']), styles['Heading2']))
         if section['type'] == 'kpi':
+            story.append(Paragraph(escape(section['title']), styles['Heading2']))
             for label, value in section.get('items', []):
                 story.append(Paragraph(f'<b>{escape(label)}:</b> {escape(value)}', styles['Normal']))
             if section.get('note'):
                 story.append(Paragraph(escape(section['note']), styles['Italic']))
-        elif section['type'] == 'table':
-            table_data = [section['headers']] + [
-                [str(cell) if cell is not None else '' for cell in row]
-                for row in section['rows'][:30]
-            ]
-            table = Table(table_data, repeatRows=1)
-            table.setStyle(
-                TableStyle(
-                    [
-                        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#003871')),
-                        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                        ('FONTSIZE', (0, 0), (-1, -1), 7),
-                        ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#d8e2ec')),
-                        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f4f8fc')]),
-                    ]
+            story.append(Spacer(1, 0.25 * cm))
+            continue
+
+        if section['type'] != 'table':
+            continue
+
+        headers = section['headers']
+        rows = section['rows'][:35]
+        usable = page[0] - 2.4 * cm
+        col_count = max(len(headers), 1)
+        col_width = usable / col_count
+
+        story.append(Paragraph(escape(section['title']), styles['Heading2']))
+        table_data = [headers] + [[str(cell) if cell is not None else '' for cell in row] for row in rows]
+        table = Table(table_data, colWidths=[col_width] * col_count, repeatRows=1)
+        table.setStyle(
+            TableStyle(
+                [
+                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#003871')),
+                    ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                    ('FONTSIZE', (0, 0), (-1, -1), 6 if section.get('landscape') else 7),
+                    ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                    ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#d8e2ec')),
+                    ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f4f8fc')]),
+                ]
+            )
+        )
+        story.append(table)
+        if section.get('truncated'):
+            story.append(
+                Paragraph(
+                    f'… {section["row_count"]} Zeilen gesamt (Vollständig in Excel).',
+                    styles['Italic'],
                 )
             )
-            story.append(table)
-            if section.get('truncated'):
-                story.append(
-                    Paragraph(
-                        f'… {section["row_count"]} Zeilen gesamt (PDF-Auszug).',
-                        styles['Italic'],
-                    )
-                )
-        story.append(Spacer(1, 0.3 * cm))
+        story.append(Spacer(1, 0.35 * cm))
 
     doc.build(story)
     return buffer.getvalue()

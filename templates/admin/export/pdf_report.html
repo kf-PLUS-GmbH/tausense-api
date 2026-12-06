@@ -2,28 +2,30 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <title>TauSense Datenexport</title>
+  <title>TauSense Datenauskunft</title>
   <style>
-    @page { size: A4; margin: 1.4cm 1.6cm; }
-    body {
+    @page cover-page { size: A4 portrait; margin: 1.4cm 1.6cm; }
+    @page table-landscape { size: A4 landscape; margin: 1cm 1.2cm; }
+  body {
       font-family: "Segoe UI", Helvetica, Arial, sans-serif;
       font-size: 9.5pt;
       color: #1a2332;
       line-height: 1.45;
     }
     .cover {
+      page: cover-page;
       background: linear-gradient(135deg, #002a57, #003871);
       color: #fff;
       padding: 28px 26px;
       border-radius: 14px;
       margin-bottom: 22px;
     }
-    .cover h1 { margin: 0 0 8px; font-size: 22pt; letter-spacing: -0.02em; }
-    .cover p { margin: 4px 0; opacity: 0.92; }
+    .cover h1 { margin: 0 0 8px; font-size: 20pt; letter-spacing: -0.02em; }
+    .cover p { margin: 4px 0; opacity: 0.92; font-size: 10pt; }
     h2 {
       color: #003871;
-      font-size: 13pt;
-      margin: 22px 0 10px;
+      font-size: 12pt;
+      margin: 18px 0 8px;
       border-bottom: 2px solid #e8f0f8;
       padding-bottom: 6px;
     }
@@ -55,58 +57,67 @@
     .tl-yellow { background: #f9a825; }
     .tl-orange { background: #ef6c00; }
     .tl-red { background: #c62828; }
-  .legend { font-size: 8pt; color: #5c6b7a; margin-bottom: 8px; }
-    table {
+    .legend { font-size: 8pt; color: #5c6b7a; margin-bottom: 8px; }
+    .table-section { page: table-landscape; page-break-before: auto; }
+    .table-section.portrait { page: cover-page; }
+    table.data-table {
       width: 100%;
+      max-width: 100%;
       border-collapse: collapse;
       margin-top: 8px;
-      font-size: 7.5pt;
+      font-size: 7pt;
+      table-layout: fixed;
     }
-    th {
+    table.data-table th {
       background: #003871;
       color: #fff;
       text-align: left;
-      padding: 6px 8px;
+      padding: 5px 6px;
+      word-wrap: break-word;
     }
-    td {
+    table.data-table td {
       border-bottom: 1px solid #e8f0f8;
-      padding: 5px 8px;
+      padding: 4px 6px;
       vertical-align: top;
-      word-break: break-word;
+      word-wrap: break-word;
+      overflow-wrap: anywhere;
     }
     tr:nth-child(even) td { background: #fafcfe; }
     .note { font-size: 8pt; color: #5c6b7a; font-style: italic; margin-top: 6px; }
-    .meta-table td:first-child { font-weight: 600; width: 32%; color: #003871; }
+    .meta-table td:first-child { font-weight: 600; width: 34%; color: #003871; }
+    .meta-table { width: 100%; font-size: 9pt; }
   </style>
 </head>
 <body>
   <div class="cover">
-    <h1>TauSense · Datenexport</h1>
-    <p>Erstellt von {{ staff_username }} · {{ meta.generated_at }}</p>
-    <p>Ausgewählte Pakete: {{ meta.packages|join:", " }}</p>
+    <h1>TauSense · Datenauskunft</h1>
+    <p>Landratsamt Hof · Taupunktsensorik</p>
+    <p>Bearbeitet von {{ staff_username }}</p>
+    {% if meta.package_labels %}
+    <p>Inhalt: {{ meta.package_labels|join:" · " }}</p>
+    {% endif %}
   </div>
 
-  <h2>Filter</h2>
+  {% if meta.filter_rows %}
+  <h2>Bezug</h2>
   <table class="meta-table">
-    <tr><td>Zeitraum</td><td>{{ meta.filters.date_from }} – {{ meta.filters.date_to }}</td></tr>
-    {% if meta.filters.sensor_ids %}<tr><td>Sensor-IDs</td><td>{{ meta.filters.sensor_ids|join:", " }}</td></tr>{% endif %}
-    {% if meta.filters.municipality_id %}<tr><td>Gemeinde-ID</td><td>{{ meta.filters.municipality_id }}</td></tr>{% endif %}
-    {% if meta.filters.user_id %}<tr><td>user_id</td><td>{{ meta.filters.user_id }}</td></tr>{% endif %}
-    {% if meta.filters.installation_id %}<tr><td>installation_id</td><td>{{ meta.filters.installation_id }}</td></tr>{% endif %}
+    {% for label, value in meta.filter_rows %}
+    <tr><td>{{ label }}</td><td>{{ value }}</td></tr>
+    {% endfor %}
   </table>
+  {% endif %}
 
   {% for section in sections %}
-    <h2>{{ section.title }}</h2>
-
     {% if section.type == "kpi" %}
+      <h2>{{ section.title }}</h2>
       {% if section.timeline %}
       <div class="timeline">
         {% for part in section.timeline %}
-          <span class="tl-{{ part.status }}" style="width: {{ part.pct }}%;" title="{{ part.status }}: {{ part.count }}"></span>
+          <span class="tl-{{ part.status }}" style="width: {{ part.pct }}%;"></span>
         {% endfor %}
       </div>
       <p class="legend">
-        {% for part in section.timeline %}{{ part.status }}: {{ part.count }} ({{ part.pct|floatformat:1 }} %) · {% endfor %}
+        {% for part in section.timeline %}{{ part.label }}: {{ part.count }} · {% endfor %}
       </p>
       {% endif %}
       <div class="kpi-grid">
@@ -118,8 +129,10 @@
     {% endif %}
 
     {% if section.type == "table" %}
-      <p class="legend">{{ section.row_count }} Zeilen gesamt{% if section.truncated %} (Auszug für PDF){% endif %}</p>
-      <table>
+    <div class="table-section{% if not section.landscape %} portrait{% endif %}">
+      <h2>{{ section.title }}</h2>
+      <p class="legend">{{ section.row_count }} Einträge{% if section.truncated %} (Auszug im PDF){% endif %}</p>
+      <table class="data-table">
         <thead><tr>{% for h in section.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
         <tbody>
           {% for row in section.rows %}
@@ -128,14 +141,15 @@
         </tbody>
       </table>
       {% if section.truncated %}
-      <p class="note">Vollständige Daten in CSV/Excel.</p>
+      <p class="note">Vollständige Liste in der Excel-Datei.</p>
       {% endif %}
+    </div>
     {% endif %}
   {% endfor %}
 
-  <p class="note" style="margin-top:28px;">
-    Landratsamt Hof · Taupunktsensorik (TauSense). Dokument automatisch erzeugt.
-    FCM-Tokens in Tabellenexporten maskiert.
+  <p class="note" style="margin-top:24px;">
+    Push-Token sind aus Datenschutzgründen gekürzt dargestellt.
+    Vollständige technische Rohdaten nur bei expliziter Auswahl im Admin.
   </p>
 </body>
 </html>

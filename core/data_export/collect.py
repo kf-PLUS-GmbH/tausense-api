@@ -12,8 +12,17 @@ from core.data_export.constants import (
     EXPORT_PACKAGE_MUNICIPALITIES,
     EXPORT_PACKAGE_READINGS,
     EXPORT_PACKAGE_SENSORS,
-    EXPORT_PACKAGE_USER_DATA,
+    EXPORT_PACKAGE_USER_AUSKUNFT,
     MAX_EXPORT_READING_ROWS,
+)
+from core.data_export.labels import (
+    alert_status_label,
+    format_notification_schedule,
+    format_sensor_favorites,
+    ice_level_label,
+    platform_label,
+    severity_filter_label,
+    yes_no,
 )
 from core.data_export.options import ExportOptions, PackageSheet
 from core.ice_warning import (
@@ -23,12 +32,7 @@ from core.ice_warning import (
     transition_ice_warning_level,
 )
 from core.utils import calculate_dew_point
-from devices.models import (
-    AlertPreference,
-    PushDigestState,
-    PushNotificationState,
-    PushToken,
-)
+from devices.models import AlertPreference, PushToken
 from municipalities.models import Municipality
 from readings.models import SensorReading
 from sensors.models import Sensor
@@ -64,7 +68,12 @@ def collect_readings(options: ExportOptions) -> tuple[PackageSheet, dict]:
     sensor_by_id = {s.id: s for s in sensors}
     if options.sensor_ids and not sensors:
         return (
-            PackageSheet('readings', ['hinweis'], [['Keine Sensoren für die gewählten IDs.']]),
+            PackageSheet(
+                'readings',
+                ['Hinweis'],
+                [['Keine Sensoren für die gewählten IDs.']],
+                title='Messverlauf',
+            ),
             {'reading_rows': 0, 'sensors': []},
         )
 
@@ -82,19 +91,17 @@ def collect_readings(options: ExportOptions) -> tuple[PackageSheet, dict]:
         qs = qs.filter(sensor_id__in=sensor_ids)
 
     headers = [
-        'sensor_id',
-        'sensor_name',
-        'timestamp',
-        'air_temperature_c',
-        'road_temperature_c',
-        'humidity_pct',
-        'dew_point_c',
-        'ice_warning_level',
-        'alert_status',
-        'battery_voltage',
+        'Sensor',
+        'Zeitpunkt',
+        'Lufttemperatur (°C)',
+        'Straßentemperatur (°C)',
+        'Luftfeuchte (%)',
+        'Taupunkt (°C)',
+        'Warnhinweis',
+        'Ampel',
     ]
     if options.include_reading_raw_data:
-        headers.append('raw_data_json')
+        headers.append('Technische Rohdaten (JSON)')
 
     rows: list[list] = []
     status_counts: dict[str, int] = {}
@@ -131,16 +138,14 @@ def collect_readings(options: ExportOptions) -> tuple[PackageSheet, dict]:
             sensor_label = sensor.display_name or sensor.name
 
         row = [
-            reading.sensor_id,
             sensor_label,
             _iso_dt(reading.timestamp),
             reading.air_temperature,
             reading.road_temperature,
             reading.humidity,
             round(dew_point, 3),
-            level,
-            status,
-            reading.battery_voltage,
+            ice_level_label(level),
+            alert_status_label(status),
         ]
         if options.include_reading_raw_data:
             row.append(json.dumps(reading.raw_data or {}, ensure_ascii=False))
@@ -154,51 +159,54 @@ def collect_readings(options: ExportOptions) -> tuple[PackageSheet, dict]:
         'from': _iso_dt(options.date_from),
         'to': _iso_dt(options.date_to),
     }
-    return PackageSheet('readings', headers, rows), summary
+    return (
+        PackageSheet(
+            'readings',
+            headers,
+            rows,
+            title='Messverlauf · Warnstufen',
+            pdf_column_indices=[0, 1, 3, 4, 6, 7],
+            pdf_landscape=True,
+        ),
+        summary,
+    )
 
 
 def collect_sensors(options: ExportOptions) -> PackageSheet:
     headers = [
-        'id',
-        'name',
-        'display_name',
-        'operator_name',
-        'device_name',
-        'municipality',
-        'latitude',
-        'longitude',
-        'active',
-        'maintenance_mode',
-        'ice_warning_level',
-        'ice_warning_level_since',
-        'sensor_type',
-        'location_description',
-        'what3words',
-        'external_id',
+        'Nr.',
+        'Anzeigename',
+        'Gemeinde / Betreiber',
+        'Standort',
+        'Aktiv',
+        'Wartungsmodus',
+        'Aktuelle Warnstufe',
+        'Breitengrad',
+        'Längengrad',
     ]
     rows = []
     for sensor in _sensor_queryset(options):
         rows.append(
             [
                 sensor.id,
-                sensor.name,
-                sensor.display_name,
-                sensor.operator_name,
-                sensor.device_name,
-                sensor.municipality.name if sensor.municipality_id else '',
+                sensor.display_name or sensor.name,
+                sensor.municipality.name if sensor.municipality_id else sensor.operator_name,
+                sensor.location_description,
+                yes_no(sensor.active),
+                yes_no(sensor.maintenance_mode),
+                ice_level_label(sensor.ice_warning_level),
                 sensor.latitude,
                 sensor.longitude,
-                sensor.active,
-                sensor.maintenance_mode,
-                sensor.ice_warning_level,
-                _iso_dt(sensor.ice_warning_level_since),
-                sensor.sensor_type,
-                sensor.location_description,
-                sensor.what3words,
-                sensor.external_id,
             ]
         )
-    return PackageSheet('sensors', headers, rows)
+    return PackageSheet(
+        'sensors',
+        headers,
+        rows,
+        title='Sensoren – Übersicht',
+        pdf_column_indices=[0, 1, 2, 3, 6],
+        pdf_landscape=True,
+    )
 
 
 def collect_municipalities(_options: ExportOptions) -> PackageSheet:
@@ -215,22 +223,35 @@ def collect_municipalities(_options: ExportOptions) -> PackageSheet:
     return PackageSheet('municipalities', headers, rows)
 
 
-def collect_user_data(options: ExportOptions) -> list[PackageSheet]:
+def collect_user_auskunft(options: ExportOptions) -> list[PackageSheet]:
+    """Nutzerorientierte Auskunft – wenige verständliche Tabellen."""
     user_filter = options.user_id.strip()
     prefs = AlertPreference.objects.all().order_by('user_id')
     if user_filter:
         prefs = prefs.filter(user_id=user_filter)
 
-    pref_rows = []
+    all_fav_ids: set[int] = set()
     for pref in prefs:
-        pref_rows.append(
+        for sid in pref.selected_sensor_ids or []:
+            try:
+                all_fav_ids.add(int(sid))
+            except (TypeError, ValueError):
+                pass
+    name_by_id = {
+        s.pk: s.display_name or s.name
+        for s in Sensor.objects.filter(pk__in=all_fav_ids).only('pk', 'name', 'display_name')
+    }
+
+    profile_rows = []
+    for pref in prefs:
+        profile_rows.append(
             [
                 pref.user_id,
-                pref.severity_filter,
-                pref.notifications_enabled,
-                pref.selected_municipality or '',
-                json.dumps(pref.selected_sensor_ids or []),
-                json.dumps(pref.notification_schedule or {}),
+                severity_filter_label(pref.severity_filter),
+                yes_no(pref.notifications_enabled),
+                pref.selected_municipality or '—',
+                format_sensor_favorites(pref.selected_sensor_ids or [], name_by_id),
+                format_notification_schedule(pref.notification_schedule),
                 _iso_dt(pref.created_at),
                 _iso_dt(pref.updated_at),
             ]
@@ -239,79 +260,51 @@ def collect_user_data(options: ExportOptions) -> list[PackageSheet]:
     tokens = PushToken.objects.all().order_by('user_id')
     if user_filter:
         tokens = tokens.filter(user_id=user_filter)
-    token_rows = []
+    device_rows = []
     for token in tokens:
-        token_rows.append(
+        device_rows.append(
             [
                 token.user_id,
-                token.platform,
+                platform_label(token.platform),
                 _mask_token(token.fcm_token),
                 _iso_dt(token.created_at),
-                _iso_dt(token.updated_at),
-            ]
-        )
-
-    states = PushNotificationState.objects.select_related('sensor').order_by('user_id')
-    if user_filter:
-        states = states.filter(user_id=user_filter)
-    state_rows = []
-    for state in states:
-        sensor = state.sensor
-        state_rows.append(
-            [
-                state.user_id,
-                state.sensor_id,
-                sensor.display_name or sensor.name if sensor else '',
-                state.last_level,
-                _iso_dt(state.last_sent_at),
-            ]
-        )
-
-    digests = PushDigestState.objects.all().order_by('user_id')
-    if user_filter:
-        digests = digests.filter(user_id=user_filter)
-    digest_rows = []
-    for digest in digests:
-        digest_rows.append(
-            [
-                digest.user_id,
-                digest.last_worst_severity,
-                digest.last_sensor_count,
-                _iso_dt(digest.last_sent_at),
             ]
         )
 
     return [
         PackageSheet(
-            'user_preferences',
+            'nutzerprofil',
             [
-                'user_id',
-                'severity_filter',
-                'notifications_enabled',
-                'selected_municipality',
-                'selected_sensor_ids_json',
-                'notification_schedule_json',
-                'created_at',
-                'updated_at',
+                'Nutzer-ID (App)',
+                'Warnfilter',
+                'Push-Benachrichtigungen',
+                'Abonnierte Gemeinde',
+                'Favorisierte Sensoren',
+                'Zeitplan Push',
+                'Einstellungen seit',
+                'Zuletzt geändert',
             ],
-            pref_rows,
+            profile_rows,
+            title='Nutzerprofil',
+            pdf_landscape=True,
+            pdf_column_indices=[0, 1, 2, 3, 4],
         ),
         PackageSheet(
-            'push_tokens',
-            ['user_id', 'platform', 'fcm_token_masked', 'created_at', 'updated_at'],
-            token_rows,
-        ),
-        PackageSheet(
-            'push_notification_state',
-            ['user_id', 'sensor_id', 'sensor_name', 'last_level', 'last_sent_at'],
-            state_rows,
-        ),
-        PackageSheet(
-            'push_digest_state',
-            ['user_id', 'last_worst_severity', 'last_sensor_count', 'last_sent_at'],
-            digest_rows,
+            'geraete',
+            [
+                'Nutzer-ID (App)',
+                'Gerätetyp',
+                'Push-Token (gekürzt)',
+                'Registriert am',
+            ],
+            device_rows,
+            title='Registrierte Geräte',
         ),
     ]
+
+
+def collect_user_data(options: ExportOptions) -> list[PackageSheet]:
+    return collect_user_auskunft(options)
 
 
 def collect_analytics(options: ExportOptions) -> list[PackageSheet]:
@@ -417,17 +410,26 @@ def collect_alert_events(options: ExportOptions) -> PackageSheet:
 def collect_packages(options: ExportOptions) -> tuple[dict[str, PackageSheet | list[PackageSheet]], dict]:
     """Collect all selected export data. Second value: metadata for PDF/log."""
     sheets: dict[str, PackageSheet | list[PackageSheet]] = {}
+    from core.data_export.labels import PACKAGE_LABELS
+
+    municipality_name = None
+    if options.municipality_id:
+        municipality_name = Municipality.objects.filter(pk=options.municipality_id).values_list('name', flat=True).first()
+
     meta: dict = {
         'generated_at': _iso_dt(timezone.now()),
         'packages': options.packages,
+        'package_labels': [PACKAGE_LABELS.get(p, p) for p in options.packages],
         'filters': {
             'date_from': _iso_dt(options.date_from),
             'date_to': _iso_dt(options.date_to),
             'sensor_ids': options.sensor_ids,
             'municipality_id': options.municipality_id,
+            'municipality_name': municipality_name,
             'user_id': options.user_id or None,
             'installation_id': options.installation_id or None,
         },
+        'filter_rows': [],
     }
 
     if EXPORT_PACKAGE_READINGS in options.packages:
@@ -441,8 +443,8 @@ def collect_packages(options: ExportOptions) -> tuple[dict[str, PackageSheet | l
     if EXPORT_PACKAGE_MUNICIPALITIES in options.packages:
         sheets[EXPORT_PACKAGE_MUNICIPALITIES] = collect_municipalities(options)
 
-    if EXPORT_PACKAGE_USER_DATA in options.packages:
-        sheets[EXPORT_PACKAGE_USER_DATA] = collect_user_data(options)
+    if EXPORT_PACKAGE_USER_AUSKUNFT in options.packages:
+        sheets[EXPORT_PACKAGE_USER_AUSKUNFT] = collect_user_auskunft(options)
 
     if EXPORT_PACKAGE_ANALYTICS in options.packages:
         sheets[EXPORT_PACKAGE_ANALYTICS] = collect_analytics(options)
@@ -463,4 +465,14 @@ def collect_packages(options: ExportOptions) -> tuple[dict[str, PackageSheet | l
             _count_sheet(value)
 
     meta['row_counts'] = row_counts
+    meta['filter_rows'] = [
+        ('Exportiert am', meta['generated_at']),
+        ('Zeitraum (Messverlauf)', f"{meta['filters']['date_from']} – {meta['filters']['date_to']}"),
+    ]
+    if meta['filters'].get('user_id'):
+        meta['filter_rows'].append(('Nutzer-ID (App)', meta['filters']['user_id']))
+    if meta['filters'].get('sensor_ids'):
+        meta['filter_rows'].append(('Sensoren', ', '.join(str(x) for x in meta['filters']['sensor_ids'])))
+    if municipality_name:
+        meta['filter_rows'].append(('Gemeinde', municipality_name))
     return sheets, meta

@@ -39,7 +39,7 @@ class DataExportCollectTests(TestCase):
         from django.utils import timezone
 
         options = ExportOptions(
-            packages=['sensors', 'user_data'],
+            packages=['sensors', 'user_auskunft'],
             formats=['xlsx'],
             date_from=timezone.now(),
             date_to=timezone.now(),
@@ -48,7 +48,7 @@ class DataExportCollectTests(TestCase):
         sheet = collect_sensors(options)
         self.assertEqual(len(sheet.rows), 1)
         user_sheets = collect_user_data(options)
-        self.assertTrue(any(s.name == 'user_preferences' for s in user_sheets))
+        self.assertTrue(any(s.name == 'nutzerprofil' for s in user_sheets))
 
     def test_write_xlsx(self):
         from django.utils import timezone

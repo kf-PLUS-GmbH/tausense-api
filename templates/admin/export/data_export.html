@@ -20,8 +20,8 @@
     <div>
       <h1>Datenexport</h1>
       <p>
-        Gezielte Exporte für Nutzeranfragen (DSGVO), Auswertung und Dokumentation.
-        TauSense Viewer dürfen exportieren; jeder Lauf wird protokolliert.
+        <strong>Nutzeranfragen:</strong> „App-Nutzer – Datenauskunft“ + Nutzer-ID ausfüllen.
+        Technische Tabellen finden Sie unter „Erweitert“.
       </p>
     </div>
   </section>
@@ -60,9 +60,10 @@
 
     <div class="export-grid">
       <section class="export-card">
-        <h2>Datenpakete</h2>
-        {{ form.packages }}
-        {% if form.packages.errors %}<ul class="errorlist">{{ form.packages.errors }}</ul>{% endif %}
+        <h2>{{ form.user_id.label }}</h2>
+        {{ form.user_id }}
+        <p class="export-hint">{{ form.user_id.help_text }}</p>
+        {% if form.user_id.errors %}<ul class="errorlist">{{ form.user_id.errors }}</ul>{% endif %}
       </section>
 
       <section class="export-card">
@@ -73,14 +74,25 @@
       </section>
     </div>
 
+    <div class="export-grid">
+      <section class="export-card">
+        <h2>{{ form.packages.label }}</h2>
+        {{ form.packages }}
+        {% if form.packages.errors %}<ul class="errorlist">{{ form.packages.errors }}</ul>{% endif %}
+      </section>
+      <section class="export-card">
+        <h2>{{ form.packages_advanced.label }}</h2>
+        {{ form.packages_advanced }}
+      </section>
+    </div>
+
     <section class="export-card export-card--wide">
-      <h2>Filter</h2>
+      <h2>Filter (Messverlauf / Technik)</h2>
       <div class="export-filters">
         <div class="field">{{ form.date_from.label_tag }} {{ form.date_from }}{% if form.date_from.errors %}<ul class="errorlist">{{ form.date_from.errors }}</ul>{% endif %}</div>
         <div class="field">{{ form.date_to.label_tag }} {{ form.date_to }}{% if form.date_to.errors %}<ul class="errorlist">{{ form.date_to.errors }}</ul>{% endif %}</div>
         <div class="field">{{ form.sensor_ids.label_tag }} {{ form.sensor_ids }}{% if form.sensor_ids.errors %}<ul class="errorlist">{{ form.sensor_ids.errors }}</ul>{% endif %}</div>
         <div class="field">{{ form.municipality.label_tag }} {{ form.municipality }}</div>
-        <div class="field">{{ form.user_id.label_tag }} {{ form.user_id }}</div>
         <div class="field">{{ form.installation_id.label_tag }} {{ form.installation_id }}</div>
         <div class="field field--check">{{ form.include_reading_raw_data }} {{ form.include_reading_raw_data.label_tag }}</div>
       </div>

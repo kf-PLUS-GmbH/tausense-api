@@ -17,14 +17,14 @@ python manage.py setup_admin_groups
 
 ## Datenpakete
 
+**Hauptexport (für Nutzeranfragen):**
+
 | Paket | Inhalt |
 |--------|--------|
-| Messhistorie | Messwerte + berechnete Warnstufe (`ice_warning_level`, `alert_status`) mit Hysterese |
-| Sensoren | Stammdaten |
-| Gemeinden | Name + GeoJSON-Grenze |
-| App-Nutzer | Einstellungen, maskierte FCM-Tokens, Push-Zustände |
-| App-Nutzung | Analytics nach `installation_id` (optional UUID-Filter) |
-| Alarm-Ereignisse | `AlertEvent` im gewählten Zeitraum |
+| App-Nutzer – Datenauskunft | Nutzerprofil (Warnfilter, Gemeinde, Favoriten, Zeitplan) + registrierte Geräte (Token gekürzt). **Nutzer-ID Pflicht.** |
+| Sensor – Messverlauf | Messwerte & Warnhinweise in lesbarer Sprache |
+
+**Erweitert (intern):** Sensoren-Stammdaten, Gemeinden-GeoJSON, Analytics, Alarme.
 
 ## Formate
 

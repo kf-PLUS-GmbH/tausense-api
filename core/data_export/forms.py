@@ -8,12 +8,13 @@ from core.data_export.constants import (
     EXPORT_FORMAT_PDF,
     EXPORT_FORMAT_XLSX,
     EXPORT_FORMATS,
+    EXPORT_PACKAGE_USER_AUSKUNFT,
     EXPORT_PACKAGES,
+    EXPORT_PACKAGES_ADVANCED,
     MAX_EXPORT_HISTORY_DAYS,
 )
 from municipalities.models import Municipality
 
-# Browser <input type="datetime-local"> (ohne Sekunden/Zeitzone)
 _DATETIME_LOCAL_INPUT_FORMATS = [
     '%Y-%m-%dT%H:%M',
     '%Y-%m-%dT%H:%M:%S',
@@ -24,12 +25,14 @@ class StaffDataExportForm(forms.Form):
     packages = forms.MultipleChoiceField(
         choices=EXPORT_PACKAGES,
         widget=forms.CheckboxSelectMultiple,
-        initial=[
-            EXPORT_PACKAGES[0][0],  # readings
-            EXPORT_PACKAGES[1][0],  # sensors
-            EXPORT_PACKAGES[3][0],  # user_data
-        ],
-        label='Datenpakete',
+        initial=[EXPORT_PACKAGE_USER_AUSKUNFT],
+        label='Hauptexport',
+    )
+    packages_advanced = forms.MultipleChoiceField(
+        choices=EXPORT_PACKAGES_ADVANCED,
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        label='Erweitert (intern / Technik)',
     )
     formats = forms.MultipleChoiceField(
         choices=EXPORT_FORMATS,
@@ -39,13 +42,13 @@ class StaffDataExportForm(forms.Form):
     )
     date_from = forms.DateTimeField(
         required=False,
-        label='Von (Messhistorie / Alarme)',
+        label='Von',
         input_formats=_DATETIME_LOCAL_INPUT_FORMATS,
         widget=forms.DateTimeInput(
             attrs={'type': 'datetime-local'},
             format='%Y-%m-%dT%H:%M',
         ),
-        help_text='Leer = Standard (7 Tage vor „Bis“).',
+        help_text='Nur für Sensor-Messverlauf / Alarme. Leer = 7 Tage vor „Bis“.',
     )
     date_to = forms.DateTimeField(
         required=False,
@@ -58,61 +61,56 @@ class StaffDataExportForm(forms.Form):
     )
     sensor_ids = forms.CharField(
         required=False,
-        label='Sensor-IDs',
-        help_text='Kommagetrennt, z. B. 923, 60 (optional).',
+        label='Sensor-Nummern',
+        help_text='Optional, kommagetrennt (z. B. 923, 60).',
     )
     municipality = forms.ModelChoiceField(
         queryset=Municipality.objects.order_by('name'),
         required=False,
         empty_label='— alle Gemeinden —',
-        label='Gemeinde-Filter',
+        label='Gemeinde',
     )
     user_id = forms.CharField(
         required=False,
-        label='App user_id',
-        help_text='Optional; filtert Push-Einstellungen und Tokens.',
+        label='Nutzer-ID aus der App',
+        help_text='Pflicht bei Datenauskunft. Steht in der App bzw. in den Push-Einstellungen im Admin.',
     )
     installation_id = forms.CharField(
         required=False,
-        label='Analytics installation_id (UUID)',
+        label='Analytics-Installations-ID (UUID)',
+        help_text='Nur für erweiterten Export „App-Nutzung“.',
     )
     include_reading_raw_data = forms.BooleanField(
         required=False,
         initial=False,
-        label='Rohdaten (raw_data) in Messhistorie',
+        label='Technische Rohdaten in Messverlauf (JSON)',
     )
 
     def clean_packages(self):
-        value = self.cleaned_data.get('packages') or []
-        if not value:
-            raise forms.ValidationError('Mindestens ein Datenpaket wählen.')
-        return value
-
-    def clean_formats(self):
-        value = self.cleaned_data.get('formats') or []
-        if not value:
-            raise forms.ValidationError('Mindestens ein Exportformat wählen.')
-        return value
-
-    def clean_sensor_ids(self):
-        raw = (self.cleaned_data.get('sensor_ids') or '').strip()
-        if not raw:
-            return []
-        ids: list[int] = []
-        for part in raw.split(','):
-            part = part.strip()
-            if not part:
-                continue
-            try:
-                ids.append(int(part))
-            except ValueError as exc:
-                raise forms.ValidationError(f'Ungültige Sensor-ID: {part}') from exc
-        return ids
+        return list(self.cleaned_data.get('packages') or [])
 
     def clean(self):
         cleaned = super().clean()
         if self.errors:
             return cleaned
+
+        main = list(cleaned.get('packages') or [])
+        advanced = list(cleaned.get('packages_advanced') or [])
+        if not main and not advanced:
+            self.add_error(
+                'packages',
+                'Mindestens einen Export aus „Hauptexport“ oder „Erweitert“ wählen.',
+            )
+            return cleaned
+
+        merged = main + advanced
+        cleaned['merged_packages'] = merged
+
+        if EXPORT_PACKAGE_USER_AUSKUNFT in merged and not (cleaned.get('user_id') or '').strip():
+            self.add_error(
+                'user_id',
+                'Bei Datenauskunft bitte die Nutzer-ID angeben.',
+            )
 
         end = cleaned.get('date_to') or timezone.now()
         if timezone.is_naive(end):
@@ -137,12 +135,33 @@ class StaffDataExportForm(forms.Form):
         cleaned['resolved_date_to'] = end
         return cleaned
 
+    def clean_formats(self):
+        value = self.cleaned_data.get('formats') or []
+        if not value:
+            raise forms.ValidationError('Mindestens ein Exportformat wählen.')
+        return value
+
+    def clean_sensor_ids(self):
+        raw = (self.cleaned_data.get('sensor_ids') or '').strip()
+        if not raw:
+            return []
+        ids: list[int] = []
+        for part in raw.split(','):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                ids.append(int(part))
+            except ValueError as exc:
+                raise forms.ValidationError(f'Ungültige Sensor-Nummer: {part}') from exc
+        return ids
+
     def to_export_options(self):
         municipality = self.cleaned_data.get('municipality')
         from core.data_export.options import ExportOptions
 
         return ExportOptions(
-            packages=list(self.cleaned_data['packages']),
+            packages=list(self.cleaned_data['merged_packages']),
             formats=list(self.cleaned_data['formats']),
             date_from=self.cleaned_data['resolved_date_from'],
             date_to=self.cleaned_data['resolved_date_to'],
